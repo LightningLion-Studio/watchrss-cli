@@ -16,7 +16,7 @@ function makeArticle(overrides = {}) {
     imageUrl: 'https://example.com/i.png', contentHash: 'ch-1',
     importedAt: 100, updatedAt: 200,
     independentSaved: true, independentChangedAt: 5, independentSortOrder: 7,
-    rssSourceUrl: 'https://feeds.x/rss', rssSourceTitle: 'Feed',
+    rssSourceUrl: 'https://feeds.example/rss', rssSourceTitle: 'Feed',
     favoriteSaved: false, favoriteChangedAt: 0, favoriteSortOrder: 0,
     watchLaterSaved: false, watchLaterChangedAt: 0, watchLaterSortOrder: 0,
     deleted: false, deletedAt: 0,

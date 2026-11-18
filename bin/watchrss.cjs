@@ -45,6 +45,7 @@ async function main(){
   const mode=v.mode || config.mode || 'hybrid';if(!['hybrid','cloud'].includes(mode))fail('模式必须是 hybrid 或 cloud');
   if(v.defer && mode!=='hybrid')fail('--defer 仅适用于混合模式');
   const [command,action,id,arg]=p;
+  if((command==='keys'&&['init','commit','rotate'].includes(action))||(command==='repo'&&action==='init'))require('../lib/cli-policy').rejectKeyWrite();
   if(v.offline){
    if(mode!=='hybrid')fail('--offline 仅适用于混合模式');
    const read=command==='format-write'||command==='status'||command==='export'||(command==='articles'&&['list','get'].includes(action))||(command==='sources'&&action==='list')||(command==='books'&&action==='list');
@@ -54,7 +55,7 @@ async function main(){
   }
   if(v.defer && !((command==='articles'&&['favorite','later','read','progress','remove'].includes(action)) || (command==='sources'&&['remove','pin'].includes(action)) || (command==='books'&&action==='remove')))fail('--defer 仅适用于已有条目的本地状态修改');
   if(command==='config'){
-   if(v.url){const u=new URL(v.url);if(u.username||u.password)fail('URL 凭据不受支持');if(u.protocol!=='https:' && !(u.protocol==='http:' && ['127.0.0.1','localhost','[::1]'].includes(u.hostname)))fail('后端必须使用 HTTPS');config.backendBaseUrl=v.url;}
+   if(v.url){const u=new URL(v.url);if(u.username||u.password)fail('URL 凭据不受支持');if(u.protocol!=='https:' && !(u.protocol==='http:' && ['127.0.0.1','localhost','[::1]'].includes(u.hostname)))fail('后端必须使用 HTTPS');if(v.url!==require('../config').backendBaseUrl)require('../lib/account').clearSession();config.backendBaseUrl=v.url;}
    if(v['anon-key'])config.supabaseAnonKey=v['anon-key'];storage.writeJSON('config.json',config);return {configured:true,backendBaseUrl:config.backendBaseUrl};
   }
   // Modes have independent projections/cursors, preventing cloud mode from reading hybrid bodies.
@@ -68,12 +69,12 @@ async function main(){
   if(v.login)return await login.login(login.prompt);
   if(command==='logout'){
    const session=account.getUsableSession();
-   if(session){
+   try{if(session){
     const scope=require('../lib/cloud-scope'),identity=storage.readJSON('identity.json',null),extraHeaders=scope.load(session.userId)?scope.headers(session.userId):{};
     if(identity?.deviceId&&extraHeaders['x-watchrss-library-epoch'])await require('../lib/appaccess').request({method:'POST',path:`/functions/v1/cloud/devices/${encodeURIComponent(identity.deviceId)}/revoke`,body:{},extraHeaders});
     await http.request({method:'POST',path:'/functions/v1/account/logout',body:{},bearer:session.accessToken,extraHeaders});
-   }
-   storage.deleteFile('session.json');storage.deleteFile('cli-access.json');storage.deleteFile('membership-cache.json');return {loggedOut:true};
+   }}finally{account.clearSession();}
+   return {loggedOut:true};
   }
   if(command==='format-write'){if(!['enable','disable'].includes(action))fail('format-write 仅支持 enable 或 disable');const overlay=require('../lib/cloud-overlay');overlay.setEnabled(action==='enable');return {localWriteOptIn:overlay.localEnabled(),cloudFormatMigrationR48V1:false};}
   if(command==='account-safety'){const s=await account.refreshProfile();return{userId:s.userId,phoneMasked:s.phoneMasked,pendingPhoneChange:s.pendingPhoneChange};}
@@ -87,7 +88,7 @@ async function main(){
    const boot=await sync.bootstrap({allowRevoked:action==='recover'});
    if(action==='recover'){
     const words=(await login.prompt('24 个恢复词（空格分隔）: ',true)).trim().split(/\s+/);
-    const info=await sync.recoverWithWords(userId,words,boot);try{await sync.registerDevice(device.deviceId(),'WatchRSS CLI');await sync.ensureOwnDeviceEnvelope(userId,device.deviceId(),info.accountKey,info.keyVersion,boot.keyEnvelopes);return {recovered:true,keyVersion:info.keyVersion};}finally{info.accountKey.fill(0);words.fill('');}
+    const info=await sync.recoverWithWords(userId,words,boot);try{await sync.registerDevice(device.deviceId(),'WatchRSS CLI');await sync.ensureOwnDeviceEnvelope(userId,device.deviceId(),info.accountKey,info.keyVersion,boot.keyEnvelopes);await require('../lib/sync-objects-product').fromAccount();return {recovered:true,keyVersion:info.keyVersion};}finally{info.accountKey.fill(0);words.fill('');}
    }
    if(action==='init')throw Object.assign(Error('请先使用已授权手机或小程序建立云密钥，再在 CLI 执行 keys recover'),{code:'key_migration_phone_required'});
    fail('keys 仅支持 recover 或 init');

@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+process.env.WATCHRSS_ANON_KEY='synthetic-test-key';
 const {execFile}=require('node:child_process'),{promisify}=require('node:util'),http=require('node:http');
 const {randomBytes,createVerify,createCipheriv,hkdfSync}=require('node:crypto');
 const runFile=promisify(execFile),home=fs.mkdtempSync(path.join(os.tmpdir(),'watchrss-cli-test-'));
@@ -164,7 +165,7 @@ test('CLI integration: real encrypted records, membership, retries and projectio
    seed('article',{...b,independentSaved:true,independentChangedAt:106});
    r=await cli(['--mode','cloud','articles','get',b.articleId],{NODE_OPTIONS:'--require='+paused});assert.equal(r.exit,0,r.stdout);assert(r.data.data.text.includes(bodyText.slice(0,24)));assert(r.stderr.includes('cloud-write-paused'));assert.equal(heads[0].id,published);
    r=await cli(['--mode','cloud','format-write','disable']);assert.equal(r.exit,0,r.stdout);assert.equal(r.data.data.localWriteOptIn,false);
-   const evidence={scale:{articles:2000,books:previous.objects.filter(d=>d.privateBook).length},legacyArchiveBytes:archive.length,transport:'real Node HTTP/TCP with protocol fixture server; not Rust backend or worker',phaseABaseline,measurements};console.log('[writev1-wire-budget]',JSON.stringify(evidence));if(process.env.WRSS_R48_WIRE_BUDGET_OUTPUT)fs.writeFileSync(process.env.WRSS_R48_WIRE_BUDGET_OUTPUT,JSON.stringify(evidence,null,2));storage.setNamespace('');
+   const evidence={scale:{articles:2000,books:previous.objects.filter(d=>d.privateBook).length},legacyArchiveBytes:archive.length,transport:'real Node HTTP/TCP with protocol fixture server; not Rust backend or worker',phaseABaseline,measurements};console.log('[writev1-wire-budget]',JSON.stringify(evidence));storage.setNamespace('');
   });
   await t.test('no plaintext bodies or account keys in HTTP payloads',async()=>{for(const req of received)if(req.path.includes('/cloud/')){assert(!req.raw.includes('PRIVATE BODY CACHE'));assert(!req.raw.includes(key.toString('base64')));}});
   await t.test('logout revokes the cloud device with epoch before revoking the account session',async()=>{const before=received.length,r=await cli(['logout']);assert.equal(r.exit,0,r.stdout);const calls=received.slice(before);assert(calls.some(c=>c.path.endsWith('/revoke')));assert(calls.some(c=>c.path.endsWith('/account/logout')));assert(!fs.existsSync(path.join(home,'session.json')));});

@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+process.env.WATCHRSS_ANON_KEY='synthetic-test-key';
 process.env.WATCHRSS_HOME=fs.mkdtempSync(path.join(os.tmpdir(),'watchrss-upload-plan-'));process.env.WATCHRSS_URL='http://127.0.0.1:19998';
 const storage=require('../lib/storage'),account=require('../lib/account'),scope=require('../lib/cloud-scope'),sync=require('../lib/sync'),snapshot=require('../lib/snapshot'),crypto=require('../lib/crypto'),util=require('../lib/util'),plan=require('../lib/upload-plan');
 const key=new Uint8Array(32).fill(21),s={userId:'upload-owner',accessToken:'synthetic',expiresAt:Date.now()+3600000},epoch='11111111-1111-4111-8111-111111111111',gen='22222222-2222-4222-8222-222222222222';

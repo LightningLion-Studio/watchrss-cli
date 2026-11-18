@@ -1,12 +1,11 @@
 import './test-root.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,existsSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {createHmac,hkdfSync} from 'node:crypto';
 import books from '../lib/books.js';
 import records from '../lib/cloud-records.js';
 const fixture=new URL('./fixtures/book-fingerprint.json',import.meta.url),vectors=JSON.parse(readFileSync(fixture,'utf8'));
-test('R44 shared phone book fixture stays byte-identical to vectors original',()=>{const shared=new URL('../../.codex-tmp/cloud-v2/vectors/book-fingerprint.json',import.meta.url);if(existsSync(shared))assert.deepEqual(readFileSync(fixture),readFileSync(shared));});
 for(const c of vectors.cases)test('R44 fingerprint bytes '+c.name,()=>{assert.deepEqual(c.chapters.map((v,i)=>books.chapterHash(i+1,v.title,v.contentText)),c.chapterHashes);assert.equal(books.fingerprint(c.chapters),c.fingerprint);assert.equal(books.id(c.fingerprint),c.bookId);assert.deepEqual(c.chapters.map((v,i)=>books.articleId(c.bookId,i+1)),c.articleIds);const text=books.pack(c.chapters,{title:'filename is not identity',sourceUrl:'https://watchrss.local/import-epub/book',kind:'epub'});assert.equal(books.unpack(text).fingerprint,c.fingerprint);assert(text.endsWith('\n'));});
 for(const c of vectors.mergeCases)test('R44 state CRDT '+c.name,()=>{assert.deepEqual(books.merge(c.left,c.right),c.expected);assert.deepEqual(books.merge(c.right,c.left),c.expected);assert.deepEqual(books.merge(c.expected,c.left),c.expected);});
 const s=vectors.mergeCases[0].left;

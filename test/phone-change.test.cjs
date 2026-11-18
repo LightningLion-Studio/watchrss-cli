@@ -1,14 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 function fixture(){
  let session={userId:'u',accessToken:'token',refreshToken:'refresh',expiresAt:999999,phoneMasked:'old'},handler;
- const files=new Map(),deleted=[],calls=[];
- const storage={readJSON:name=>name==='session.json'?session:files.get(name),writeJSON:(name,value)=>{if(name==='session.json')session=value;else files.set(name,value);},deleteFile:name=>{deleted.push(name);if(name==='session.json')session=null;else files.delete(name);}};
+ const files=new Map(),deleted=[],clearedKeys=[],calls=[];
+ const storage={readJSON:name=>name==='session.json'?session:files.get(name),writeJSON:(name,value)=>{if(name==='session.json')session=value;else files.set(name,value);},deleteFile:name=>{deleted.push(name);if(name==='session.json')session=null;else files.delete(name);},removeTree:name=>clearedKeys.push(name)};
  const module={exports:{}};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../lib/account.js'),'utf8'),{module,require:id=>{
   if(id==='./storage')return storage;if(id==='./clock')return{now:()=>100};if(id==='../config')return{backendBaseUrl:'https://test.invalid'};
+  if(id==='./cloud-scope')return{scope:()=>({})};if(id==='./sync-objects-product')return{stopUser:()=>{}};if(id==='./cloud-keys')return{lockUser:()=>{}};
   if(id==='./http')return{request:async q=>{calls.push(q);return {data:await handler(q)};}};return require(id);
  },Date});
- return {api:module.exports,deleted,calls,get session(){return session;},setSession:s=>session=s,setHandler:f=>handler=f};
+ return {api:module.exports,deleted,clearedKeys,calls,get session(){return session;},setSession:s=>session=s,setHandler:f=>handler=f};
 }
 test('profile refresh preserves user, credentials, expiry and unrelated local data',async()=>{
  const f=fixture();const original={...f.session};f.setHandler(async()=>({userId:'u',phoneMasked:'139****0000'}));
@@ -25,8 +26,8 @@ test('late profile and invalid profile cannot overwrite a switched account',asyn
 test('only rejected current account credentials invalidate login, preserving all reading/cloud files',async()=>{
  for(const error of [{status:401,code:'invalid_session'},{status:401,code:'invalid_signature'},{status:503,code:'unavailable'}]){
   const f=fixture();f.setHandler(async()=>{throw error;});await assert.rejects(f.api.refreshProfile());
-  if(error.code==='invalid_session'){assert.equal(f.session,null);assert.deepEqual(f.deleted,['session.json','cli-access.json','membership-cache.json']);}
-  else {assert.ok(f.session);assert.deepEqual(f.deleted,[]);}
+  if(error.code==='invalid_session'){assert.equal(f.session,null);assert.deepEqual(f.deleted,['session.json','cli-access.json','membership-cache.json']);assert.deepEqual(f.clearedKeys,['keys/u']);}
+  else {assert.ok(f.session);assert.deepEqual(f.deleted,[]);assert.deepEqual(f.clearedKeys,[]);}
  }
 });
 test('CLI account-safety notice and cancellation preserve credentials and clear the pending metadata',async()=>{

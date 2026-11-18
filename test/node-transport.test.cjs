@@ -1,4 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{randomBytes}=require('node:crypto');
+process.env.WATCHRSS_ANON_KEY='synthetic-test-key';
 process.env.WATCHRSS_HOME=fs.mkdtempSync(path.join(os.tmpdir(),'watchrss-node-transport-'));process.env.WATCHRSS_URL='http://127.0.0.1:19999';
 const storage=require('../lib/storage'),account=require('../lib/account'),scope=require('../lib/cloud-scope'),crypto=require('../lib/crypto'),v2=require('../lib/cloud-v2'),http=require('../lib/http'),sync=require('../lib/sync'),appaccess=require('../lib/appaccess'),records=require('../lib/cloud-records');
 const vectors=require('./fixtures/content-lifecycle-r45.json'),key=randomBytes(32),s={userId:'node-adapter',accessToken:'synthetic-session',expiresAt:Date.now()+3600000};
@@ -31,7 +32,7 @@ test('R48 cached floor pause is actionable426 for explicit sync but allows read 
 
 test('every cloud epoch transaction route carries epoch; headerless raw writes fail before transport',async()=>{
  reset();const native=global.fetch,paths=[
- ['POST','library/reset'],['POST','devices/register'],['POST','devices/fixture/revoke'],['POST','key-envelopes'],['POST','keys/commitments'],['POST','keys/rotate'],
+ ['POST','library/reset'],['POST','devices/register'],['POST','devices/fixture/revoke'],['POST','key-envelopes'],
  ['POST','approvals/v2'],...['accept','reveal','deliver','cancel'].map(action=>['POST','approvals/v2/fixture/'+action]),
  ['POST','records/consent'],['POST','records'],['POST','sync/exchange'],['POST','snapshots/reserve'],['POST','snapshots/complete'],['POST','snapshots/fixture/ack'],['DELETE','snapshots/fixture'],['POST','uploads/fixture/refresh'],['PUT','uploads/fixture'],['POST','chunks/missing'],
  ['POST','reader-migrations/bulk'],['POST','reader-migrations'],['POST','reader-migrations/fixture/upload'],['DELETE','reader-migrations/fixture'],['POST','format-migrations/plans'],['POST','format-migrations/fixture/cancel']
@@ -44,4 +45,12 @@ test('reregisterOwnDevice revoke and replacement registration carry epoch end to
  reset();const native=global.fetch,id=require('../lib/device').deviceId(),calls=[];global.fetch=async(url,options)=>{const route=new URL(url).pathname;calls.push(route);if(route.endsWith('/bootstrap'))return Response.json({...boot(),devices:[{deviceId:id}],keyEnvelopes:[]});assert.equal(options.headers['x-watchrss-library-epoch'],vectors.epoch,route);return Response.json({});};
  try{const result=await sync.reregisterOwnDevice(true);assert.equal(result.registered,true);assert(calls.some(p=>p.endsWith('/revoke')));assert(calls.some(p=>p.endsWith('/register')));}
  finally{global.fetch=native;}
+});
+
+test('legacy v2 fence preserves upgrade_required and gives a local upgrade prompt without parsing an empty library',()=>{
+ const body={error:{code:'upgrade_required',retryable:false,retryAfterMillis:null,details:{requiredFeatures:['sync-objects.v2']}}};
+ const error=http.normalizeError(426,body);assert.equal(error.code,'upgrade_required');assert.equal(error.status,426);assert.equal(error.retryable,false);assert.equal(error.upgradeRequired,true);
+ assert.match(error.message,/请升级 WatchRSS CLI/);assert.deepEqual(error.details,body.error.details);
+ assert.throws(()=>http.normalizeError(426,{error:{...body.error,details:{requiredFeatures:['sync-objects.v2'],title:'private'}}}),{code:'invalid_schema'});
+ assert.equal(http.normalizeError(400,{error:'old_legacy_error'}).code,'old_legacy_error');
 });

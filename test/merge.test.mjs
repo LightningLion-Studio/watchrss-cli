@@ -62,8 +62,8 @@ function baseArticle(overrides = {}) {
 // 删除保护
 {
   // 新墓碑覆盖旧RSS/保存投影；旧投影不是显式重订阅/恢复。
-  const local = baseArticle({ rssSourceUrl: 'https://f/rss' });
-  const remote = baseArticle({ sourceDeviceId: 'devR', rssSourceUrl: 'https://f/rss', deleted: true, deletedAt: 999, updatedAt: 999 });
+  const local = baseArticle({ rssSourceUrl: 'https://feed.example/rss' });
+  const remote = baseArticle({ sourceDeviceId: 'devR', rssSourceUrl: 'https://feed.example/rss', deleted: true, deletedAt: 999, updatedAt: 999 });
   assert.equal(merge.mergeArticleByLatest(local, remote).deleted, true, '较新墓碑不被旧RSS投影复活');
   // 收藏文章：删除保护
   const localFav = baseArticle({ favoriteSaved: true, favoriteChangedAt: 10 });
@@ -84,8 +84,8 @@ function baseArticle(overrides = {}) {
 
 // rssSourceUrl 合并：非空者优先
 {
-  const m = merge.mergeArticleByLatest(baseArticle({ rssSourceUrl: null }), baseArticle({ sourceDeviceId: 'devR', rssSourceUrl: 'https://f/rss', rssSourceTitle: 'F', updatedAt: 200 }));
-  assert.equal(m.rssSourceUrl, 'https://f/rss');
+  const m = merge.mergeArticleByLatest(baseArticle({ rssSourceUrl: null }), baseArticle({ sourceDeviceId: 'devR', rssSourceUrl: 'https://feed.example/rss', rssSourceTitle: 'F', updatedAt: 200 }));
+  assert.equal(m.rssSourceUrl, 'https://feed.example/rss');
 }
 
 // 源合并：updatedAt（平局比 sourceDeviceId）
@@ -114,13 +114,13 @@ function baseArticle(overrides = {}) {
 // import URL 识别
 assert.ok(merge.isImportedContentUrl('watchrss://import/a'));
 assert.ok(merge.isImportedContentUrl('watchrss-txt://x'));
-assert.ok(!merge.isImportedContentUrl('https://x.com/a'));
+assert.ok(!merge.isImportedContentUrl('https://example.invalid/a'));
 // 手机端导入内容前缀（ImportedContentIds）
 assert.ok(merge.isImportedContentUrl('https://watchrss.local/import-content/txt/abc'));
 assert.ok(merge.isImportedContentUrl('https://watchrss.local/import-content/epub/bk/chapter/0001-x'));
 assert.ok(merge.isImportedContentUrl('https://watchrss.local/import-epub/book2'));
 assert.ok(merge.isImportedContentUrl('https://watchrss.local/import-txt-novel/n1/chapter/0002-y'));
-assert.ok(!merge.isImportedContentUrl('https://watchrss.local.evil.com/x'));
+assert.ok(!merge.isImportedContentUrl('https://watchrss.local.example.invalid/x'));
 
 console.log('合并测试全部通过');
 
