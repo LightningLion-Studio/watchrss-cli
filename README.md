@@ -47,7 +47,7 @@ watchrss logout
 - `hybrid` 是默认模式。它保留本地缓存，允许用 `--offline` 读取已有缓存。
 - `cloud` 按需读取云端正文。用 `watchrss mode cloud` 设置该模式。
 - `export` 保存当前本地资料视图。导出文件可以包含已缓存正文。
-- Sync v2 默认关闭。启用时还须收到服务端公告。CLI 从服务端恢复胶囊接收已建立的仓库身份。
+- Sync v2 默认开启。在本地数据目录的 `config.json` 中设置 `"syncV2": false` 可以关闭。CLI 收到服务端 Sync v2 公告后才启动接收流程，并从服务端恢复胶囊接收已建立的仓库身份。
 
 命令默认输出单行 JSON。成功返回退出码 0。失败返回退出码 1，并在 `error.code` 中给出错误码。读取正文时，从第 0 页开始，逐页请求至 `eof` 为 `true`。
 
